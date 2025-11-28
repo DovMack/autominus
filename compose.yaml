@@ -1,0 +1,7 @@
+﻿services:
+  autominus:
+    image: autominus
+    build:
+      context: .
+      dockerfile: Dockerfile
+

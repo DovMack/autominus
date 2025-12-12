@@ -18,7 +18,7 @@ public static class MasinosEndpoints
 {
     public static RouteGroupBuilder AddMasinaApi(this RouteGroupBuilder group)
     {
-        group.MapGet("masinos", async (
+        group.MapGet("", async (
             int markesId,
             int modelisId,
             [AsParameters] SearchParameters searchParameters,
@@ -56,7 +56,7 @@ public static class MasinosEndpoints
 
             return Results.Ok(new
             {
-                items = pagedList.Select(m => new MasinaDto(m.Id, m.Name, m.Description, m.Created, m.Price)),
+                items = pagedList.Select(m => new MasinaDto(m.Id, m.Name, m.Description, m.Created, m.Price, m.Images, m.UserId)),
                 pagination = paginationMetadata
             });
         })
@@ -74,7 +74,7 @@ public static class MasinosEndpoints
         .Produces<IEnumerable<MasinaDto>>(StatusCodes.Status200OK)
         .Produces(StatusCodes.Status404NotFound);
 
-        group.MapGet("masinos/{masinosId}", async(int markesId, int modelisId, int masinosId, AutominusDbContext dbContext, CancellationToken cancellationToken) =>
+        group.MapGet("{masinosId}", async (int markesId, int modelisId, int masinosId, AutominusDbContext dbContext, CancellationToken cancellationToken) =>
         {
             var marke = await dbContext.Markes.FirstOrDefaultAsync(m => m.Id == markesId);
             if (marke == null)
@@ -91,7 +91,7 @@ public static class MasinosEndpoints
             {
                 return Results.NotFound();
             }
-            return Results.Ok(masinos);
+            return Results.Ok(new MasinaDto(masinos.Id, masinos.Name, masinos.Description, masinos.Created, masinos.Price, masinos.Images, masinos.UserId));
         })
         .WithName("GetMasinaById")
         .WithTags("Masinos")
@@ -108,7 +108,7 @@ public static class MasinosEndpoints
         .Produces<MasinaDto>(StatusCodes.Status200OK)
         .Produces(StatusCodes.Status404NotFound);
 
-        group.MapPost("masinos", [Authorize(Roles = $"{ForumRoles.ForumUser},{ForumRoles.ForumAdmin}")] async (int markesId, int modelisId, AutominusDbContext dbContext, HttpContext httpContext, [Validate] CreateMasinosDto createMasinosDto, CancellationToken cancellationToken) =>
+        group.MapPost("", [Authorize] async (int markesId, int modelisId, AutominusDbContext dbContext, HttpContext httpContext, [Validate] CreateMasinosDto createMasinosDto, CancellationToken cancellationToken) =>
         {
             var marke = await dbContext.Markes.FirstOrDefaultAsync(m => m.Id == markesId);
             if (marke == null)
@@ -126,14 +126,16 @@ public static class MasinosEndpoints
                 Description = createMasinosDto.Description,
                 Created = DateTime.Now,
                 Price = createMasinosDto.Price,
+                Images = createMasinosDto.Images,
                 Modeliai = modelis,
-                UserId = httpContext.User.FindFirstValue(JwtRegisteredClaimNames.Sub)!,
-                User = null!
+                UserId = httpContext.User.FindFirstValue(ClaimTypes.NameIdentifier)!
             };
             dbContext.Masinos.Add(masina);
             
             await dbContext.SaveChangesAsync(cancellationToken);
-            return Results.Created($"/api/markes/{marke.Id}/modeliai/{modelis.Id}/masinos/{masina.Id}", masina);
+            
+            var dto = new MasinaDto(masina.Id, masina.Name, masina.Description, masina.Created, masina.Price, masina.Images, masina.UserId);
+            return Results.Created($"/api/markes/{marke.Id}/modeliai/{modelis.Id}/masinos/{masina.Id}", dto);
         })
         .WithName("CreateMasina")
         .WithTags("Masinos")
@@ -150,7 +152,7 @@ public static class MasinosEndpoints
         .Produces<MasinaDto>(StatusCodes.Status201Created)
         .Produces(StatusCodes.Status404NotFound);
 
-        group.MapPut("masinos/{masinaId}", [Authorize(Roles = ForumRoles.ForumUser)] async(int markesId, int modelisId, int masinaId, AutominusDbContext dbContext, HttpContext httpContext, CancellationToken cancellationToken, [Validate] UpdateMasinosDto updateMasinosDto) =>
+        group.MapPut("{masinaId}", [Authorize] async(int markesId, int modelisId, int masinaId, AutominusDbContext dbContext, HttpContext httpContext, CancellationToken cancellationToken, [Validate] UpdateMasinosDto updateMasinosDto) =>
         {
             var marke = await dbContext.Markes.FirstOrDefaultAsync(m => m.Id == markesId);
             if (marke == null)
@@ -167,13 +169,13 @@ public static class MasinosEndpoints
             {
                 return Results.NotFound();
             }
-            if(!httpContext.User.IsInRole(ForumRoles.ForumAdmin))
+            
+            // Check if user is owner or admin/superadmin
+            var userId = httpContext.User.FindFirstValue(ClaimTypes.NameIdentifier);
+            var isAdminOrSuper = httpContext.User.IsInRole(ForumRoles.ForumAdmin) || httpContext.User.IsInRole(ForumRoles.SuperAdmin);
+            if (!isAdminOrSuper && masinos.UserId != userId)
             {
-                var userId = httpContext.User.FindFirstValue(JwtRegisteredClaimNames.Sub);
-                if (masinos.UserId != userId)
-                {
-                    return Results.Forbid();
-                }
+                return Results.Forbid();
             }
             if(updateMasinosDto.Description is not null) masinos.Description = updateMasinosDto.Description;
             if(updateMasinosDto.Price is not null) masinos.Price = updateMasinosDto.Price.Value;
@@ -197,7 +199,7 @@ public static class MasinosEndpoints
         .Produces<MasinaDto>(StatusCodes.Status200OK)
         .Produces(StatusCodes.Status404NotFound);
 
-        group.MapDelete("masinos/{masinaId}", [Authorize(Roles = ForumRoles.ForumUser)] async(int markesId, int modelisId, int masinaId, AutominusDbContext dbContext, HttpContext httpContext, CancellationToken cancellationToken) =>
+        group.MapDelete("{masinaId}", [Authorize] async(int markesId, int modelisId, int masinaId, AutominusDbContext dbContext, HttpContext httpContext, CancellationToken cancellationToken) =>
         {
             var marke = await dbContext.Markes.FirstOrDefaultAsync(m => m.Id == markesId);
             if (marke == null)
@@ -214,13 +216,13 @@ public static class MasinosEndpoints
             {
                 return Results.NotFound();
             }
-            if(!httpContext.User.IsInRole(ForumRoles.ForumAdmin))
+            
+            // Check if user is owner or admin/superadmin
+            var userId = httpContext.User.FindFirstValue(ClaimTypes.NameIdentifier);
+            var isAdminOrSuper = httpContext.User.IsInRole(ForumRoles.ForumAdmin) || httpContext.User.IsInRole(ForumRoles.SuperAdmin);
+            if (!isAdminOrSuper && masinos.UserId != userId)
             {
-                var userId = httpContext.User.FindFirstValue(JwtRegisteredClaimNames.Sub);
-                if (masinos.UserId != userId)
-                {
-                    return Results.Forbid();
-                }
+                return Results.Forbid();
             }
             dbContext.Remove(masinos);
             return Results.Ok(masinos);

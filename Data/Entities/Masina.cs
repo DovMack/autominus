@@ -1,7 +1,4 @@
-﻿using System.ComponentModel.DataAnnotations;
-using Auth.Model;
-
-namespace autominus.Data;
+﻿namespace autominus.Data;
 
 public class Masina
 {
@@ -10,9 +7,11 @@ public class Masina
     public required string Description { get; set; }
     public required DateTime Created { get; set; }
     public required decimal Price { get; set; }
+    public string? Images { get; set; } // Comma-separated image filenames
+    public string? UserId { get; set; }
     
     public required Modelis Modeliai { get; set; }
-    [Required]
-    public required string UserId { get; set; }
-    public required ForumRestUser User { get; set; }
+    
+    // Many-to-many with Telefonas
+    public ICollection<TelefonasMasina> TelefonasMasinos { get; set; } = new List<TelefonasMasina>();
 }

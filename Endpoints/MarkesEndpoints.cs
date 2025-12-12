@@ -74,15 +74,14 @@ public static class MarkesEndpoints
         .Produces<MarkeDto>(StatusCodes.Status200OK)
         .Produces(StatusCodes.Status404NotFound);
 
-        group.MapPost("markes", [Authorize(Roles = ForumRoles.ForumAdmin)] async (AutominusDbContext dbContext, LinkGenerator linkGenerator, HttpContext httpContext, [Validate] CreateMarkeDto createMarkeDto, CancellationToken cancellationToken) =>
+        group.MapPost("markes", [Authorize(Roles = $"{ForumRoles.ForumAdmin},{ForumRoles.SuperAdmin}")] async (AutominusDbContext dbContext, LinkGenerator linkGenerator, HttpContext httpContext, [Validate] CreateMarkeDto createMarkeDto, CancellationToken cancellationToken) =>
         {
             var marke = new Marke()
             {
                 Name = createMarkeDto.Name,
                 Description = createMarkeDto.Description,
                 LastModified = DateTime.Now,
-                UserId = httpContext.User.FindFirstValue(JwtRegisteredClaimNames.Sub)!,
-                User = null!
+                UserId = httpContext.User.FindFirstValue(ClaimTypes.NameIdentifier)!
             };
             dbContext.Markes.Add(marke);
             
@@ -104,12 +103,19 @@ public static class MarkesEndpoints
         .Produces<MarkeDto>(StatusCodes.Status201Created)
         .ProducesProblem(StatusCodes.Status400BadRequest);
 
-        group.MapPut("markes/{markesId}", [Authorize(Roles = ForumRoles.ForumAdmin)] async(int markesId, AutominusDbContext dbContext, CancellationToken cancellationToken, [Validate] UpdateMarkeDto updateMarkeDto) =>
+        group.MapPut("markes/{markesId}", [Authorize(Roles = $"{ForumRoles.ForumAdmin},{ForumRoles.SuperAdmin}")] async(int markesId, AutominusDbContext dbContext, HttpContext httpContext, CancellationToken cancellationToken, [Validate] UpdateMarkeDto updateMarkeDto) =>
         {
-            var marke = await dbContext.Markes.FirstOrDefaultAsync(m => m.Id == markesId);
+            var marke = await dbContext.Markes.FirstOrDefaultAsync(m => m.Id == markesId, cancellationToken);
             if (marke == null)
             {
                 return Results.NotFound();
+            }
+
+            var userId = httpContext.User.FindFirstValue(ClaimTypes.NameIdentifier);
+            var isSuperAdmin = httpContext.User.IsInRole(ForumRoles.SuperAdmin);
+            if (!isSuperAdmin && marke.UserId != userId)
+            {
+                return Results.Forbid();
             }
 
             marke.Description = updateMarkeDto.Description;
@@ -132,12 +138,19 @@ public static class MarkesEndpoints
         .Produces<MarkeDto>(StatusCodes.Status200OK)
         .Produces(StatusCodes.Status404NotFound);
 
-        group.MapDelete("markes/{markesId}", [Authorize(Roles = ForumRoles.ForumAdmin)] async(int markesId, AutominusDbContext dbContext, CancellationToken cancellationToken) =>
+        group.MapDelete("markes/{markesId}", [Authorize(Roles = $"{ForumRoles.ForumAdmin},{ForumRoles.SuperAdmin}")] async(int markesId, AutominusDbContext dbContext, HttpContext httpContext, CancellationToken cancellationToken) =>
         {
-            var marke = await dbContext.Markes.FirstOrDefaultAsync(m => m.Id == markesId);
+            var marke = await dbContext.Markes.FirstOrDefaultAsync(m => m.Id == markesId, cancellationToken);
             if (marke == null)
             {
                 return Results.NotFound();
+            }
+
+            var userId = httpContext.User.FindFirstValue(ClaimTypes.NameIdentifier);
+            var isSuperAdmin = httpContext.User.IsInRole(ForumRoles.SuperAdmin);
+            if (!isSuperAdmin && marke.UserId != userId)
+            {
+                return Results.Forbid();
             }
 
             dbContext.Remove(marke);

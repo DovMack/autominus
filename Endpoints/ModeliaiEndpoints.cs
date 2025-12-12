@@ -18,7 +18,7 @@ public static class ModeliaiEndpoints
 {
     public static RouteGroupBuilder AddModeliaiApi(this RouteGroupBuilder group)
     {
-        group.MapGet("modeliai", async (
+        group.MapGet("", async (
             int markesId,
             [AsParameters] SearchParameters searchParameters,
             AutominusDbContext dbContext,
@@ -67,7 +67,7 @@ public static class ModeliaiEndpoints
         .Produces<IEnumerable<ModelisDto>>(StatusCodes.Status200OK)
         .Produces(StatusCodes.Status404NotFound);
 
-        group.MapGet("modeliai/{modelisId}", async(int markesId, int modelisId,  AutominusDbContext dbContext, CancellationToken cancellationToken) =>
+        group.MapGet("{modelisId}", async(int markesId, int modelisId,  AutominusDbContext dbContext, CancellationToken cancellationToken) =>
         {
             var marke = await dbContext.Markes.FirstOrDefaultAsync(m => m.Id == markesId);
             if (marke == null)
@@ -95,8 +95,14 @@ public static class ModeliaiEndpoints
         .Produces<ModelisDto>(StatusCodes.Status200OK)
         .Produces(StatusCodes.Status404NotFound);
 
-        group.MapPost("modeliai", [Authorize(Roles = ForumRoles.ForumAdmin)] async (int markesId, AutominusDbContext dbContext, HttpContext httpContext, [Validate] CreateModelisDto createModelisDto, CancellationToken cancellationToken) =>
+        group.MapPost("", [Authorize] async (int markesId, AutominusDbContext dbContext, HttpContext httpContext, [Validate] CreateModelisDto createModelisDto, CancellationToken cancellationToken) =>
         {
+            var userRoles = httpContext.User.FindAll(ClaimTypes.Role).Select(c => c.Value).ToList();
+            if (!userRoles.Contains(ForumRoles.SuperAdmin) && !userRoles.Contains(ForumRoles.ForumAdmin))
+            {
+                return Results.Forbid();
+            }
+            
             var marke = await dbContext.Markes.FirstOrDefaultAsync(m => m.Id == markesId);
             if (marke == null)
             {
@@ -108,8 +114,7 @@ public static class ModeliaiEndpoints
                 Description = createModelisDto.Description,
                 LastModified = DateTime.Now,
                 Markes = marke,
-                UserId = httpContext.User.FindFirstValue(JwtRegisteredClaimNames.Sub)!,
-                User = null!
+                UserId = httpContext.User.FindFirstValue(ClaimTypes.NameIdentifier)!
             };
             dbContext.Modeliai.Add(modelis);
             
@@ -130,7 +135,7 @@ public static class ModeliaiEndpoints
         .Produces<ModelisDto>(StatusCodes.Status201Created)
         .Produces(StatusCodes.Status404NotFound);
 
-        group.MapPut("modeliai/{modelisId}", [Authorize(Roles = ForumRoles.ForumAdmin)] async(int markesId, int modelisId, AutominusDbContext dbContext, CancellationToken cancellationToken, [Validate] UpdateModelisDto updateModelisDto) =>
+        group.MapPut("{modelisId}", [Authorize] async(int markesId, int modelisId, AutominusDbContext dbContext, HttpContext httpContext, CancellationToken cancellationToken, [Validate] UpdateModelisDto updateModelisDto) =>
         {
             var marke = await dbContext.Markes.FirstOrDefaultAsync(m => m.Id == markesId);
             if (marke == null)
@@ -142,6 +147,14 @@ public static class ModeliaiEndpoints
             {
                 return Results.NotFound();
             }
+
+            var userId = httpContext.User.FindFirstValue(ClaimTypes.NameIdentifier);
+            var isSuperAdmin = httpContext.User.IsInRole(ForumRoles.SuperAdmin);
+            if (!isSuperAdmin && modelis.UserId != userId)
+            {
+                return Results.Forbid();
+            }
+
             modelis.Description = updateModelisDto.Description;
             modelis.LastModified = DateTime.Now;
             dbContext.Update(modelis);
@@ -163,7 +176,7 @@ public static class ModeliaiEndpoints
         .Produces<ModelisDto>(StatusCodes.Status200OK)
         .Produces(StatusCodes.Status404NotFound);
 
-        group.MapDelete("modeliai/{modelisId}", [Authorize(Roles = ForumRoles.ForumAdmin)] async(int markesId, int modelisId, AutominusDbContext dbContext, CancellationToken cancellationToken) =>
+        group.MapDelete("{modelisId}", [Authorize] async(int markesId, int modelisId, AutominusDbContext dbContext, HttpContext httpContext, CancellationToken cancellationToken) =>
         {
             var marke = await dbContext.Markes.FirstOrDefaultAsync(m => m.Id == markesId);
             if (marke == null)
@@ -175,6 +188,14 @@ public static class ModeliaiEndpoints
             {
                 return Results.NotFound();
             }
+
+            var userId = httpContext.User.FindFirstValue(ClaimTypes.NameIdentifier);
+            var isSuperAdmin = httpContext.User.IsInRole(ForumRoles.SuperAdmin);
+            if (!isSuperAdmin && modelis.UserId != userId)
+            {
+                return Results.Forbid();
+            }
+
             dbContext.Remove(modelis);
             return Results.Ok(modelis);
         })

@@ -12,8 +12,8 @@ using autominus.Data;
 namespace autominus.Migrations
 {
     [DbContext(typeof(AutominusDbContext))]
-    [Migration("20251128074242_AddIdentityTables")]
-    partial class AddIdentityTables
+    [Migration("20251210023127_AddUserIdAndIdentityTables")]
+    partial class AddUserIdAndIdentityTables
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -244,12 +244,9 @@ namespace autominus.Migrations
                         .HasColumnType("longtext");
 
                     b.Property<string>("UserId")
-                        .IsRequired()
-                        .HasColumnType("varchar(255)");
+                        .HasColumnType("longtext");
 
                     b.HasKey("Id");
-
-                    b.HasIndex("UserId");
 
                     b.ToTable("Markes");
                 });
@@ -269,6 +266,9 @@ namespace autominus.Migrations
                         .IsRequired()
                         .HasColumnType("longtext");
 
+                    b.Property<string>("Images")
+                        .HasColumnType("longtext");
+
                     b.Property<int>("ModeliaiId")
                         .HasColumnType("int");
 
@@ -280,14 +280,11 @@ namespace autominus.Migrations
                         .HasColumnType("decimal(65,30)");
 
                     b.Property<string>("UserId")
-                        .IsRequired()
-                        .HasColumnType("varchar(255)");
+                        .HasColumnType("longtext");
 
                     b.HasKey("Id");
 
                     b.HasIndex("ModeliaiId");
-
-                    b.HasIndex("UserId");
 
                     b.ToTable("Masinos");
                 });
@@ -315,16 +312,167 @@ namespace autominus.Migrations
                         .HasColumnType("longtext");
 
                     b.Property<string>("UserId")
-                        .IsRequired()
-                        .HasColumnType("varchar(255)");
+                        .HasColumnType("longtext");
 
                     b.HasKey("Id");
 
                     b.HasIndex("MarkesId");
 
-                    b.HasIndex("UserId");
-
                     b.ToTable("Modeliai");
+                });
+
+            modelBuilder.Entity("autominus.Data.Paskyra", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasColumnType("longtext");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("longtext");
+
+                    b.Property<int>("TelefonasId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TelefonasId")
+                        .IsUnique();
+
+                    b.ToTable("Paskyros");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            Email = "john@example.com",
+                            Name = "John Doe",
+                            TelefonasId = 1
+                        },
+                        new
+                        {
+                            Id = 2,
+                            Email = "jane@example.com",
+                            Name = "Jane Smith",
+                            TelefonasId = 2
+                        });
+                });
+
+            modelBuilder.Entity("autominus.Data.Telefonas", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("PhoneNumber")
+                        .IsRequired()
+                        .HasColumnType("longtext");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Telefonai");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            PhoneNumber = "+37061234567"
+                        },
+                        new
+                        {
+                            Id = 2,
+                            PhoneNumber = "+37061234568"
+                        },
+                        new
+                        {
+                            Id = 3,
+                            PhoneNumber = "+37061234569"
+                        },
+                        new
+                        {
+                            Id = 4,
+                            PhoneNumber = "+37061234570"
+                        },
+                        new
+                        {
+                            Id = 5,
+                            PhoneNumber = "+37061234571"
+                        });
+                });
+
+            modelBuilder.Entity("autominus.Data.TelefonasMasina", b =>
+                {
+                    b.Property<int>("TelefonasId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("MasinaId")
+                        .HasColumnType("int");
+
+                    b.HasKey("TelefonasId", "MasinaId");
+
+                    b.HasIndex("MasinaId");
+
+                    b.ToTable("TelefonasMasinos");
+
+                    b.HasData(
+                        new
+                        {
+                            TelefonasId = 1,
+                            MasinaId = 1
+                        },
+                        new
+                        {
+                            TelefonasId = 4,
+                            MasinaId = 1
+                        },
+                        new
+                        {
+                            TelefonasId = 2,
+                            MasinaId = 2
+                        },
+                        new
+                        {
+                            TelefonasId = 3,
+                            MasinaId = 3
+                        },
+                        new
+                        {
+                            TelefonasId = 5,
+                            MasinaId = 4
+                        },
+                        new
+                        {
+                            TelefonasId = 1,
+                            MasinaId = 5
+                        },
+                        new
+                        {
+                            TelefonasId = 2,
+                            MasinaId = 6
+                        },
+                        new
+                        {
+                            TelefonasId = 3,
+                            MasinaId = 7
+                        },
+                        new
+                        {
+                            TelefonasId = 4,
+                            MasinaId = 8
+                        },
+                        new
+                        {
+                            TelefonasId = 5,
+                            MasinaId = 9
+                        });
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<string>", b =>
@@ -378,17 +526,6 @@ namespace autominus.Migrations
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("autominus.Data.Marke", b =>
-                {
-                    b.HasOne("Auth.Model.ForumRestUser", "User")
-                        .WithMany()
-                        .HasForeignKey("UserId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.Navigation("User");
-                });
-
             modelBuilder.Entity("autominus.Data.Masina", b =>
                 {
                     b.HasOne("autominus.Data.Modelis", "Modeliai")
@@ -397,15 +534,7 @@ namespace autominus.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.HasOne("Auth.Model.ForumRestUser", "User")
-                        .WithMany()
-                        .HasForeignKey("UserId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
                     b.Navigation("Modeliai");
-
-                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("autominus.Data.Modelis", b =>
@@ -416,15 +545,49 @@ namespace autominus.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.HasOne("Auth.Model.ForumRestUser", "User")
-                        .WithMany()
-                        .HasForeignKey("UserId")
+                    b.Navigation("Markes");
+                });
+
+            modelBuilder.Entity("autominus.Data.Paskyra", b =>
+                {
+                    b.HasOne("autominus.Data.Telefonas", "Telefonas")
+                        .WithOne("Paskyra")
+                        .HasForeignKey("autominus.Data.Paskyra", "TelefonasId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.Navigation("Markes");
+                    b.Navigation("Telefonas");
+                });
 
-                    b.Navigation("User");
+            modelBuilder.Entity("autominus.Data.TelefonasMasina", b =>
+                {
+                    b.HasOne("autominus.Data.Masina", "Masina")
+                        .WithMany("TelefonasMasinos")
+                        .HasForeignKey("MasinaId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("autominus.Data.Telefonas", "Telefonas")
+                        .WithMany("TelefonasMasinos")
+                        .HasForeignKey("TelefonasId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Masina");
+
+                    b.Navigation("Telefonas");
+                });
+
+            modelBuilder.Entity("autominus.Data.Masina", b =>
+                {
+                    b.Navigation("TelefonasMasinos");
+                });
+
+            modelBuilder.Entity("autominus.Data.Telefonas", b =>
+                {
+                    b.Navigation("Paskyra");
+
+                    b.Navigation("TelefonasMasinos");
                 });
 #pragma warning restore 612, 618
         }

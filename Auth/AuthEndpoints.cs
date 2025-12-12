@@ -1,8 +1,10 @@
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using Auth.Model;
+using autominus.Data;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 
 namespace Auth;
 public static class AuthEndpoints
@@ -10,11 +12,12 @@ public static class AuthEndpoints
     public static void AddAuthApi(this WebApplication app)
     {
         //register
-        app.MapPost("/api/register", async (UserManager<ForumRestUser> userManage, RegisterUserDto registerUserDto) =>
+        app.MapPost("/api/register", async (UserManager<ForumRestUser> userManage, AutominusDbContext dbContext, RegisterUserDto registerUserDto) =>
         {
             var user = await userManage.FindByNameAsync(registerUserDto.UserName);
             if (user is not null)
                 return Results.UnprocessableEntity("Username already exists");
+            
             var newUser = new ForumRestUser
             { 
                 UserName = registerUserDto.UserName,
@@ -27,6 +30,25 @@ public static class AuthEndpoints
                 return Results.UnprocessableEntity($"User creation failed: {errors}");
             }
             await userManage.AddToRoleAsync(newUser, ForumRoles.ForumUser);
+            
+            // Optionally create Paskyra with phone number if provided
+            if (!string.IsNullOrWhiteSpace(registerUserDto.PhoneNumber))
+            {
+                var telefonas = new Telefonas { PhoneNumber = registerUserDto.PhoneNumber };
+                dbContext.Telefonai.Add(telefonas);
+                await dbContext.SaveChangesAsync();
+                
+                var paskyra = new Paskyra
+                {
+                    Name = registerUserDto.UserName,
+                    Email = registerUserDto.Email,
+                    Telefonas = telefonas,
+                    UserId = newUser.Id
+                };
+                dbContext.Paskyros.Add(paskyra);
+                await dbContext.SaveChangesAsync();
+            }
+            
             //access token
             return Results.Created($"/api/login", new UserDto(newUser.Id, newUser.UserName, newUser.Email));
         
@@ -70,7 +92,7 @@ public static class AuthEndpoints
         
         app.MapPost("/api/logout", [Authorize] async (UserManager<ForumRestUser> userManage, HttpContext httpContext) =>
         {
-            var userId = httpContext.User.FindFirstValue(JwtRegisteredClaimNames.Sub);
+            var userId = httpContext.User.FindFirstValue(ClaimTypes.NameIdentifier);
             if (userId == null)
                 return Results.UnprocessableEntity("Invalid user");
             
@@ -86,7 +108,7 @@ public static class AuthEndpoints
     }
 }
 public record UserDto(string UserId, string UserName, string Email = "");
-public record RegisterUserDto(string UserName, string Email, string Password);
+public record RegisterUserDto(string UserName, string Email, string Password, string? PhoneNumber = null);
 public record LoginUserDto(string UserName, string Password);
 public record SuccesfulLoginDto(string AccessToken, string RefreshToken);
 public record RefreshAccessTokenDto(string RefreshToken);
